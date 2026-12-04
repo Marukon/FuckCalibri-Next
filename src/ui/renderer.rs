@@ -1053,18 +1053,7 @@ impl Renderer {
             false,
         );
 
-        let mem_str = format!("工作集: {:.1} MB", vm.working_set_mb);
-        self.draw_text_at(
-            rt,
-            brush,
-            &mem_str,
-            TextStyle::Regular11,
-            layout.bottom_mem_rect,
-            rgb(0x64, 0x74, 0x8B),
-            false,
-        );
-
-        let ver_str = format!("{} v{}", constants::FOOTER_APP_NAME, constants::APP_VERSION);
+        let ver_str = format!("{} v{}", constants::APP_NAME, constants::APP_VERSION);
         self.draw_text_at(
             rt,
             brush,
@@ -1128,7 +1117,6 @@ mod tests {
             },
             auto_start: true,
             minimize_to_tray: true,
-            working_set_mb: 12.3,
             is_maximized: false,
         };
         let layout = compute_layout(DEFAULT_WIDTH, DEFAULT_HEIGHT, &vm, &renderer);

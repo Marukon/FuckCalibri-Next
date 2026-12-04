@@ -13,8 +13,6 @@ use windows::Win32::Graphics::Gdi::{
     BeginPaint, EndPaint, HDC, InvalidateRect, PAINTSTRUCT, ScreenToClient,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
-use windows::Win32::System::Threading::GetCurrentProcess;
 use windows::Win32::UI::Controls::{MARGINS, WM_MOUSELEAVE};
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -54,20 +52,6 @@ use crate::ui::layout::{
 use crate::ui::renderer::{InteractionState, Renderer};
 
 const TIMER_TRAY_RETRY: usize = 1;
-const TIMER_MEMORY_REFRESH: usize = 2;
-
-fn query_working_set_mb() -> f64 {
-    let mut pmc = PROCESS_MEMORY_COUNTERS {
-        cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
-        ..Default::default()
-    };
-    let ok = unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut pmc, pmc.cb) };
-    if ok.is_ok() {
-        pmc.WorkingSetSize as f64 / (1024.0 * 1024.0)
-    } else {
-        0.0
-    }
-}
 
 fn load_icon_res(hinstance: HINSTANCE, id: u16, cx: i32, cy: i32) -> HICON {
     match unsafe {
@@ -173,17 +157,12 @@ impl WindowState {
             self.pending_state = false;
         }
         self.vm.auto_start = settings::is_auto_start_enabled();
-        self.vm.working_set_mb = query_working_set_mb();
-        unsafe {
-            SetTimer(Some(self.hwnd), TIMER_MEMORY_REFRESH, 3000, None);
-        }
         self.layout = None;
         self.invalidate();
     }
 
     fn hide_window(&mut self) {
         unsafe {
-            let _ = KillTimer(Some(self.hwnd), TIMER_MEMORY_REFRESH);
             let _ = ShowWindow(self.hwnd, SW_HIDE);
         }
         self.ix.hovered = HitTarget::None;
@@ -197,30 +176,30 @@ impl WindowState {
         let (color, tooltip) = match state.status {
             PatchStatus::Patched => (
                 TrayColor::Green,
-                format!("FuckCalibri.net - 已生效 (保护 {} 处特征)", state.patched_count),
+                format!("{} - 已生效 (保护 {} 处特征)", constants::APP_NAME, state.patched_count),
             ),
             PatchStatus::NotRunning => (
                 TrayColor::Gray,
-                "FuckCalibri.net - OneNote 未运行 (守候中)".to_string(),
+                format!("{} - OneNote 未运行 (守候中)", constants::APP_NAME),
             ),
             PatchStatus::WaitingModule | PatchStatus::Patching => (
                 TrayColor::Gray,
-                "FuckCalibri.net - 正在等待 OneNote 核心模块加载...".to_string(),
+                format!("{} - 正在等待 OneNote 核心模块加载...", constants::APP_NAME),
             ),
             PatchStatus::Unsupported => (
                 TrayColor::Blue,
-                "FuckCalibri.net - 未匹配到特征码 (未生效)".to_string(),
+                format!("{} - 未匹配到特征码 (未生效)", constants::APP_NAME),
             ),
-            PatchStatus::AccessDenied | PatchStatus::Error => {
-                (TrayColor::Blue, "FuckCalibri.net - 检测遇到错误".to_string())
-            }
+            PatchStatus::AccessDenied | PatchStatus::Error => (
+                TrayColor::Blue,
+                format!("{} - 检测遇到错误", constants::APP_NAME),
+            ),
         };
 
         self.tray.update(color, &tooltip);
         self.vm.patch_state = state.clone();
 
         if unsafe { IsWindowVisible(self.hwnd).as_bool() } {
-            self.vm.working_set_mb = query_working_set_mb();
             self.pending_state = false;
             self.layout = None;
             self.invalidate();
@@ -256,7 +235,7 @@ impl WindowState {
             self.last_alerted_failure_pid = state.process_id;
             self.last_alerted_failure_status = state.status;
 
-            let title = "FuckCalibri.net - 注入拦截失败提醒";
+            let title = format!("{} - 注入拦截失败提醒", constants::APP_NAME);
             let content = match state.status {
                 PatchStatus::Unsupported => format!(
                     "【OneNote 字体拦截失败】\n\n\
@@ -272,8 +251,8 @@ impl WindowState {
                     "【OneNote 内存访问权限不足】\n\n\
                     已检测到 OneNote 进程 (PID: {})，但本程序权限不足，无法访问其进程内存 (Access Denied)。\n\n\
                     建议解决方案：\n\
-                    请尝试以“管理员身份运行” FuckCalibri.net。",
-                    state.process_id
+                    请尝试以“管理员身份运行” {}。",
+                    state.process_id, constants::APP_NAME
                 ),
                 _ => format!(
                     "【OneNote 注入拦截异常】\n\n\
@@ -499,7 +478,6 @@ pub fn run(silent: bool, show: bool, single_instance: SingleInstanceGuard) {
         patch_state: patcher.current_state(),
         auto_start: settings::is_auto_start_enabled(),
         minimize_to_tray: settings::get_minimize_to_tray(),
-        working_set_mb: query_working_set_mb(),
         is_maximized: false,
     };
 
@@ -893,25 +871,14 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_TIMER => {
-            match wparam.0 {
-                TIMER_TRAY_RETRY => {
-                    state.tray_retry_count += 1;
-                    state.tray.ensure_created();
-                    if state.tray.is_created() || state.tray_retry_count >= 8 {
-                        unsafe {
-                            let _ = KillTimer(Some(hwnd), TIMER_TRAY_RETRY);
-                        }
+            if wparam.0 == TIMER_TRAY_RETRY {
+                state.tray_retry_count += 1;
+                state.tray.ensure_created();
+                if state.tray.is_created() || state.tray_retry_count >= 8 {
+                    unsafe {
+                        let _ = KillTimer(Some(hwnd), TIMER_TRAY_RETRY);
                     }
                 }
-                TIMER_MEMORY_REFRESH if unsafe { IsWindowVisible(hwnd).as_bool() } => {
-                    let mb = query_working_set_mb();
-                    if (mb - state.vm.working_set_mb).abs() >= 0.05 {
-                        state.vm.working_set_mb = mb;
-                        state.layout = None;
-                        state.invalidate();
-                    }
-                }
-                _ => {}
             }
             LRESULT(0)
         }
@@ -926,7 +893,6 @@ unsafe extern "system" fn wnd_proc(
         WM_DESTROY => {
             unsafe {
                 let _ = KillTimer(Some(hwnd), TIMER_TRAY_RETRY);
-                let _ = KillTimer(Some(hwnd), TIMER_MEMORY_REFRESH);
                 let _ = DeregisterShellHookWindow(hwnd);
             }
             state.tray.remove();

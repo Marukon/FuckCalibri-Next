@@ -102,7 +102,6 @@ pub struct UiViewModel {
     pub patch_state: PatchStateInfo,
     pub auto_start: bool,
     pub minimize_to_tray: bool,
-    pub working_set_mb: f64,
     pub is_maximized: bool,
 }
 
@@ -305,7 +304,6 @@ pub struct ComputedLayout {
     pub bottom_bar_rect: RectF,
     pub bottom_dot_center: (f32, f32),
     pub bottom_status_rect: RectF,
-    pub bottom_mem_rect: RectF,
     pub bottom_ver_rect: RectF,
 }
 
@@ -658,9 +656,7 @@ pub fn compute_layout(
     };
 
     // Bottom bar
-    let mem_str = format!("工作集: {:.1} MB", vm.working_set_mb);
-    let ver_str = format!("{} v{}", constants::FOOTER_APP_NAME, constants::APP_VERSION);
-    let (mem_w, mem_h) = measurer.measure_line(&mem_str, TextStyle::Regular11);
+    let ver_str = format!("{} v{}", constants::APP_NAME, constants::APP_VERSION);
     let (ver_w, ver_h) = measurer.measure_line(&ver_str, TextStyle::Regular11);
     let (_, bot_h) = measurer.measure_line("守护就绪", TextStyle::Regular115);
 
@@ -670,17 +666,11 @@ pub fn compute_layout(
         ver_w,
         ver_h,
     );
-    let bottom_mem_rect = RectF::from_xywh(
-        bottom_ver_rect.left - 10.0 - mem_w,
-        bottom_bar_rect.top + (BOTTOM_BAR_HEIGHT - mem_h) * 0.5,
-        mem_w,
-        mem_h,
-    );
     let bottom_dot_center = (16.0 + 3.5, bottom_bar_rect.top + BOTTOM_BAR_HEIGHT * 0.5);
     let bottom_status_rect = RectF::from_xywh(
         16.0 + 7.0 + 6.0,
         bottom_bar_rect.top + (BOTTOM_BAR_HEIGHT - bot_h) * 0.5,
-        (bottom_mem_rect.left - 10.0 - (16.0 + 13.0)).max(60.0),
+        (bottom_ver_rect.left - 10.0 - (16.0 + 13.0)).max(60.0),
         bot_h,
     );
 
@@ -736,7 +726,6 @@ pub fn compute_layout(
         bottom_bar_rect,
         bottom_dot_center,
         bottom_status_rect,
-        bottom_mem_rect,
         bottom_ver_rect,
     }
 }
@@ -778,7 +767,6 @@ mod tests {
             },
             auto_start: true,
             minimize_to_tray: true,
-            working_set_mb: 3.4,
             is_maximized: false,
         };
 

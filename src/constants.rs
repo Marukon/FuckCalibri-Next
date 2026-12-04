@@ -1,7 +1,6 @@
 use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 
-pub const APP_NAME: &str = "FuckCalibri.net";
-pub const FOOTER_APP_NAME: &str = "FuckCalibri";
+pub const APP_NAME: &str = "FuckCalibri";
 pub const APP_VERSION: &str = "3.0";
 
 pub const SINGLE_INSTANCE_GUID: &str = "FuckCalibri_WPF_Net10_AppInstance_Guid_2026";

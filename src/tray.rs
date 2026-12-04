@@ -73,7 +73,7 @@ impl TrayManager {
             hwnd,
             is_created: false,
             current_color: TrayColor::Gray,
-            current_tooltip: "FuckCalibri.net - OneNote Calibri 拦截工具".to_string(),
+            current_tooltip: format!("{} - OneNote Calibri 拦截工具", constants::APP_NAME),
             icon_gray: load_small_icon(hinstance, constants::ICON_GRAY),
             icon_green: load_small_icon(hinstance, constants::ICON_GREEN),
             icon_blue: load_small_icon(hinstance, constants::ICON_BLUE),

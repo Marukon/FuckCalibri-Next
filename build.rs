@@ -98,13 +98,13 @@ fn build_version_info() -> Vec<u8> {
     fixed.extend_from_slice(&0u32.to_le_bytes()); // dwFileDateLS
 
     let strings = [
-        ("CompanyName", "FuckCalibri.net"),
-        ("FileDescription", "FuckCalibri.net - Microsoft OneNote Calibri 字体拦截工具"),
+        ("CompanyName", "FuckCalibri"),
+        ("FileDescription", "FuckCalibri - Microsoft OneNote Calibri 字体拦截工具"),
         ("FileVersion", "3.0.0.0"),
         ("InternalName", "FuckCalibri.exe"),
         ("LegalCopyright", "MIT License"),
         ("OriginalFilename", "FuckCalibri.exe"),
-        ("ProductName", "FuckCalibri.net"),
+        ("ProductName", "FuckCalibri"),
         ("ProductVersion", "3.0"),
     ];
 
